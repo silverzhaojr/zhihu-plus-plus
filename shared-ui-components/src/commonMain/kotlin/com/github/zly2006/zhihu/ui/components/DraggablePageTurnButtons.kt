@@ -317,6 +317,7 @@ fun DraggablePageTurnButtons(
         animateSnap = false,
         defaultBottomGap = defaultBottomGap,
         edgeMargin = AppDimens.Space16,
+        topAnchored = true,
     ) { draggableModifier ->
         Column(modifier = draggableModifier) {
             PageTurnButton(true, WidgetsStrings.pageUp, onPageUp, onJumpToTop, opacityFraction)

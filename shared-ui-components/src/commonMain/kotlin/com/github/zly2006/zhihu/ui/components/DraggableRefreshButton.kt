@@ -32,6 +32,7 @@ import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -45,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -52,6 +54,8 @@ import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -144,7 +148,11 @@ fun DraggableFabColumn(
     }
 }
 
-/** 窗口仅用于横竖分键，边界来自 pane；无偏好键时位置随当前页面保存，不串到其他浮控。 */
+/**
+ * 窗口仅用于横竖分键，边界来自 pane；无偏好键时位置随当前页面保存，不串到其他浮控。
+ * [topAnchored] 时纵向位置保存为距窗口顶部的坐标，而不是占本容器可用高度的比例：各页面给容器加的内边距
+ * （标题栏、底栏）不同，同一个比例在不同页面会落在不同的屏幕位置；坐标换算掉容器偏移后，位置只由用户拖放决定。
+ */
 @Composable
 fun DraggableFloatingPlacement(
     modifier: Modifier,
@@ -155,6 +163,7 @@ fun DraggableFloatingPlacement(
     animateSnap: Boolean = true,
     defaultBottomGap: Dp = 0.dp,
     edgeMargin: Dp = 0.dp,
+    topAnchored: Boolean = false,
     content: @Composable (Modifier) -> Unit,
 ) {
     val windowInfo = LocalWindowInfo.current
@@ -184,6 +193,16 @@ fun DraggableFloatingPlacement(
                 ?: Float.NaN,
         )
     }
+    var yTopDp by remember(settings, placementKey) {
+        mutableFloatStateOf(
+            settings?.getFloat("$placementKey-yTopDp", Float.NaN)
+                ?: panePositions["$placementKey-yTopDp"] as? Float
+                ?: Float.NaN,
+        )
+    }
+
+    /** 容器顶部在窗口中的位置；测量前为 null，此时整体隐藏，避免按旧偏移闪一帧。 */
+    var originY by remember(placementKey) { mutableStateOf<Float?>(null) }
     val legacyX = remember(settings, placementKey, initiallyOnLeft) {
         settings?.getFloat("$preferenceName-x", if (initiallyOnLeft) 0f else Float.MAX_VALUE) ?: if (initiallyOnLeft) 0f else Float.MAX_VALUE
     }
@@ -196,6 +215,17 @@ fun DraggableFloatingPlacement(
     val edgeMarginPx = with(density) { edgeMargin.toPx().coerceAtLeast(0f) }
 
     fun minX(max: Offset): Float = edgeMarginPx.coerceAtMost(max.x)
+
+    val topAnchoredY = originY?.takeIf { topAnchored && yTopDp.isFinite() }?.let { yTopDp * density.density - it }
+
+    fun saveYTop(value: Float) {
+        yTopDp = value
+        if (settings != null) {
+            settings.putFloat("$placementKey-yTopDp", value)
+        } else {
+            panePositions["$placementKey-yTopDp"] = value
+        }
+    }
 
     fun position(max: Offset): Offset {
         val dragged = dragOffset
@@ -212,11 +242,20 @@ fun DraggableFloatingPlacement(
             },
             y = when {
                 dragged != null -> dragged.y.coerceIn(0f, max.y)
+                topAnchoredY != null -> topAnchoredY.coerceIn(0f, max.y)
                 yFraction.isFinite() -> yFraction.coerceIn(0f, 1f) * max.y
                 legacyY == Float.MAX_VALUE || !legacyY.isFinite() -> (max.y - defaultGapPx).coerceAtLeast(0f)
                 else -> legacyY.coerceIn(0f, max.y)
             },
         )
+    }
+
+    /** 旧版保存的是比例；首次在某个页面量到容器偏移时换算成坐标，之后各页面共用。 */
+    val origin = originY
+    LaunchedEffect(topAnchored, origin, bounds) {
+        if (topAnchored && origin != null && bounds != null && !yTopDp.isFinite() && yFraction.isFinite()) {
+            saveYTop((origin + yFraction.coerceIn(0f, 1f) * bounds.y) / density.density)
+        }
     }
 
     val target = bounds?.let(::position) ?: Offset.Zero
@@ -231,7 +270,17 @@ fun DraggableFloatingPlacement(
         if (dragOffset != null) target else Offset(animatedX, animatedY)
     }
     Layout(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .then(
+                if (topAnchored) {
+                    Modifier
+                        .onGloballyPositioned { originY = it.positionInRoot().y }
+                        .graphicsLayer { alpha = if (originY == null) 0f else 1f }
+                } else {
+                    Modifier
+                },
+            ),
         content = {
             content(
                 modifier.pointerInput(placementKey, bounds, onlyVertical, windowInfo.isWindowFocused) {
@@ -264,14 +313,22 @@ fun DraggableFloatingPlacement(
                             val dropped = dragOffset
                             if (released && moved && dropped != null) {
                                 onRight = onlyVertical || dropped.x > (minX(bounds) + bounds.x) / 2f
-                                yFraction = if (bounds.y > 0f) dropped.y.coerceIn(0f, bounds.y) / bounds.y else 0f
                                 val edge = if (onRight == true) "right" else "left"
                                 if (settings != null) {
                                     if (!onlyVertical) settings.putString("$placementKey-edge", edge)
-                                    settings.putFloat("$placementKey-yFraction", yFraction)
                                 } else {
                                     panePositions["$placementKey-edge"] = edge
-                                    panePositions["$placementKey-yFraction"] = yFraction
+                                }
+                                val dropOrigin = originY
+                                if (topAnchored && dropOrigin != null) {
+                                    saveYTop((dropOrigin + dropped.y.coerceIn(0f, bounds.y)) / density.density)
+                                } else {
+                                    yFraction = if (bounds.y > 0f) dropped.y.coerceIn(0f, bounds.y) / bounds.y else 0f
+                                    if (settings != null) {
+                                        settings.putFloat("$placementKey-yFraction", yFraction)
+                                    } else {
+                                        panePositions["$placementKey-yFraction"] = yFraction
+                                    }
                                 }
                             }
                             dragOffset = null

@@ -620,7 +620,15 @@ fun ArticleScreen(
                     ),
             )
 
-            Box(Modifier.matchParentSize().padding(pageTurnInsets)) {
+            Box(
+                Modifier.matchParentSize().padding(
+                    start = pageTurnInsets.calculateStartPadding(direction),
+                    // 标题栏不限制翻页按钮位置，旧版可以放在标题栏上；高度变化的标题栏不能把按钮挤下去。
+                    top = safeDrawing.calculateTopPadding(),
+                    end = pageTurnInsets.calculateEndPadding(direction),
+                    bottom = pageTurnInsets.calculateBottomPadding(),
+                ),
+            ) {
                 PageTurnFab(viewportTarget = pageTurnTarget)
             }
             if (hasNextAnswerButton) {
