@@ -99,15 +99,19 @@ android {
     buildTypes {
         val gitHash = gitHash(rootProject.projectDir)
         debug {
+            applicationIdSuffix = ".my.debug"
             buildConfigField("String", "GIT_HASH", "\"$gitHash\"")
+            manifestPlaceholders["appLabel"] = "知乎++ MyD"
             manifestPlaceholders["zhihuBuildType"] = "debug"
             manifestPlaceholders["zhihuGitHash"] = gitHash
         }
         release {
+            applicationIdSuffix = ".my"
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             buildConfigField("String", "GIT_HASH", "\"$gitHash\"")
+            manifestPlaceholders["appLabel"] = "知乎++ My"
             manifestPlaceholders["zhihuBuildType"] = "release"
             manifestPlaceholders["zhihuGitHash"] = gitHash
             if (System.getenv("signingKey") != null) {
