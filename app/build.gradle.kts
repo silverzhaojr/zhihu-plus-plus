@@ -52,6 +52,7 @@ android {
 
     defaultConfig {
         applicationId = "com.github.zly2006.zhplus"
+        manifestPlaceholders["appLabel"] = "@string/app_name"
         minSdk = 27
         targetSdk = 35
         versionCode = property("app.versionCode").toString().toIntOrNull() ?: 1
@@ -108,7 +109,9 @@ android {
                 "unknown"
             }
         debug {
+            applicationIdSuffix = ".debug"
             buildConfigField("String", "GIT_HASH", "\"$gitHash\"")
+            manifestPlaceholders["appLabel"] = "知乎++ D"
             manifestPlaceholders["zhihuBuildType"] = "debug"
             manifestPlaceholders["zhihuGitHash"] = gitHash
         }
