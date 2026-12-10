@@ -376,6 +376,13 @@ private fun RenderMarkdownDocument(
                                 fontSize = scaledFontSize,
                                 lineHeight = scaledFontSize * lineHeight / 100,
                             ),
+                            // 库默认的标题字号是固定 sp，不会随 bodyStyle 缩放，需要同步按字号设置缩放。
+                            headingStyles = defaultTheme.headingStyles.map {
+                                it.copy(
+                                    fontSize = it.fontSize * fontSize / 100,
+                                    lineHeight = it.lineHeight * fontSize / 100,
+                                )
+                            },
                             blockSpacing = defaultTheme.blockSpacing * (blockSpacing / 100f),
                             mathFontSize = 18f * fontSize / 100,
                             mathFont = mathFont ?: defaultTheme.mathFont,
