@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.zly2006.zhihu.data.SegmentInfoMeta
@@ -186,7 +187,17 @@ internal fun RenderMarkdownContent(
         val defaultTypography = MarkdownDefaults.typography()
         val defaultLayout = MarkdownDefaults.layout()
         val scaledFontSize = 16.sp * fontSize / 100
+        // 库默认的标题字号是固定 sp，不会随正文缩放，需要同步按字号设置缩放。
+        val fontScale = fontSize / 100f
+
+        fun TextStyle.scaled() = copy(fontSize = this.fontSize * fontScale, lineHeight = this.lineHeight * fontScale)
         val typography = defaultTypography.copy(
+            h1 = defaultTypography.h1.scaled(),
+            h2 = defaultTypography.h2.scaled(),
+            h3 = defaultTypography.h3.scaled(),
+            h4 = defaultTypography.h4.scaled(),
+            h5 = defaultTypography.h5.scaled(),
+            h6 = defaultTypography.h6.scaled(),
             text = defaultTypography.text.copy(
                 fontSize = scaledFontSize,
                 lineHeight = scaledFontSize * lineHeight / 100,
