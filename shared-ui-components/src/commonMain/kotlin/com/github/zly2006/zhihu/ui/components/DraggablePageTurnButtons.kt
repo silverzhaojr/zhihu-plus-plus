@@ -332,14 +332,13 @@ private fun PageTurnButton(
     up: Boolean,
     description: String,
     onClick: () -> Unit,
-    onDoubleClick: () -> Unit,
+    onLongClick: () -> Unit,
     opacityFraction: Float,
 ) = ScaledFloatingControl {
     val miuix = settingSkinIsMiuix()
     val touchTarget = Modifier.size(AppDimens.TouchTarget).combinedClickable(
         onClick = onClick,
-        // 长按留给外层拖动，跳到两端改用双击。
-        onDoubleClick = onDoubleClick,
+        onLongClick = onLongClick,
         indication = if (miuix) contentClickFeedback(CircleShape) else null,
         interactionSource = if (miuix) null else remember { MutableInteractionSource() },
     )
