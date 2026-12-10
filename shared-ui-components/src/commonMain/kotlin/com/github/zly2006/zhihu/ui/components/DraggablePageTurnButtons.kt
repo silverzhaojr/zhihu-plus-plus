@@ -354,7 +354,8 @@ private fun PageTurnButton(
         Surface(
             shape = shape,
             color = appGlassContainerColor(color),
-            shadowElevation = 4.dp,
+            // 半透明容器下阴影会从按钮内部透出；与 DraggableRefreshButton 一致，透明度不足 100% 时不画阴影。
+            shadowElevation = if (opacityFraction < 1f) 0.dp else 4.dp,
             modifier = Modifier.appGlassBlur(shape = shape, tint = color).then(touchTarget),
         ) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
