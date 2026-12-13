@@ -65,9 +65,13 @@ import me.zly2006.markdown.parser.ast.Node as MarkdownNode
 private var parsingDocument: Document? = null
 private const val ZHIHU_EQUATION_URL_PREFIX = "https://www.zhihu.com/equation?tex="
 
+/** 有评论的划线句末尾追加的标记，只用于阅读渲染，不进入导出的 Markdown。 */
+internal const val SEGMENT_COMMENT_MARKER = "💬"
+
 fun htmlToMdAst(
     html: String,
     noNativeBlock: Boolean = false,
+    markSegmentComments: Boolean = false,
 ): Document {
     val document = Document()
     parsingDocument = document
@@ -81,8 +85,17 @@ fun htmlToMdAst(
         document.appendChild(definition)
     }
     parsingDocument = null
+    if (markSegmentComments) document.appendSegmentCommentMarkers()
     document.assignStableLineRanges()
     return document
+}
+
+private fun MarkdownNode.appendSegmentCommentMarkers() {
+    if (this !is ContainerNode) return
+    if (this is SegmentHighlight && attributes["data-highlight-comment-count"]?.toIntOrNull()?.let { it > 0 } == true) {
+        appendChild(Superscript().apply { appendChild(Text(SEGMENT_COMMENT_MARKER)) })
+    }
+    children.toList().forEach { it.appendSegmentCommentMarkers() }
 }
 
 fun markdownToMdAst(markdown: String): Document = MarkdownParser().parse(markdown)

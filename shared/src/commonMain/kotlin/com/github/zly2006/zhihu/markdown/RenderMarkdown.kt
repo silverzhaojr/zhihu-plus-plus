@@ -265,7 +265,7 @@ fun RenderMarkdown(
     useTiqianRenderer: Boolean = false,
     onSegmentCommentsVisibleChange: (Boolean) -> Unit = {},
 ) {
-    val document = remember(html) { htmlToMdAst(html) }
+    val document = remember(html) { htmlToMdAst(html, markSegmentComments = true) }
     RenderMarkdownDocument(
         document = document,
         sourceMarkdown = null,
@@ -383,6 +383,9 @@ private fun RenderMarkdownDocument(
                                     lineHeight = it.lineHeight * fontSize / 100,
                                 )
                             },
+                            superscriptStyle = defaultTheme.superscriptStyle.copy(
+                                fontSize = 8.sp * fontSize / 100,
+                            ),
                             blockSpacing = defaultTheme.blockSpacing * (blockSpacing / 100f),
                             mathFontSize = 18f * fontSize / 100,
                             mathFont = mathFont ?: defaultTheme.mathFont,
