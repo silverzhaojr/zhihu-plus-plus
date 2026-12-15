@@ -62,3 +62,7 @@ private fun extractDesktopKeywordsWithWeight(
         .sortedByDescending { it.weight }
         .take(topN)
 }
+
+@Composable
+internal actual fun PlatformDialogPageTurnKeyHandler(dispatcher: PageTurnDispatcher) {
+}

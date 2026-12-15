@@ -37,3 +37,7 @@ actual fun rememberShareActionExecutor(): ShareActionExecutor {
     val userMessages = rememberUserMessageSink()
     return remember(copyPlainText, userMessages) { clipboardShareActionExecutor(copyPlainText, userMessages) }
 }
+
+@Composable
+internal actual fun PlatformDialogPageTurnKeyHandler(dispatcher: PageTurnDispatcher) {
+}

@@ -251,7 +251,10 @@ fun MyModalBottomSheet(
     }
 
     if (usePlatformWindow) {
-        val dialogContent: @Composable () -> Unit = { SheetContent() }
+        val dialogContent: @Composable () -> Unit = {
+            PlatformDialogPageTurnKeyHandler(LocalPageTurnDispatcher.current)
+            SheetContent()
+        }
         if (platformName == "macOS") {
             MacosModalBottomSheetDialog(
                 properties = properties,
@@ -497,6 +500,9 @@ private fun GraphicsLayerScope.calculatePredictiveBackScaleY(progress: Float): F
 private val PredictiveBackMaxScaleXDistance = 48.dp
 private val PredictiveBackMaxScaleYDistance = 24.dp
 private val PredictiveBackChildTransformOrigin = TransformOrigin(0.5f, 0f)
+
+@Composable
+internal expect fun PlatformDialogPageTurnKeyHandler(dispatcher: PageTurnDispatcher)
 
 @Composable
 private fun MyBottomSheetScrim(

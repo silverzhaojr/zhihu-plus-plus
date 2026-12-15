@@ -22,24 +22,32 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color.BLACK
 import android.os.Bundle
+import android.view.KeyEvent
+import android.view.View
 import android.view.ViewGroup
+import android.view.ViewParent
 import android.view.Window
 import androidx.activity.ComponentDialog
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.net.toUri
 import com.github.zly2006.zhihu.navigation.NavDestination
 import com.github.zly2006.zhihu.nlp.KeywordAnalyzerCore
 import com.github.zly2006.zhihu.nlp.KeywordWithWeight
+import com.github.zly2006.zhihu.platform.androidSettingsStore
 import com.github.zly2006.zhihu.platform.androidUserMessageSink
 import com.github.zly2006.zhihu.ui.AndroidArticleNavigationHandoff
+import com.github.zly2006.zhihu.ui.subscreens.PREF_VOLUME_KEY_PAGE_TURN
 import com.github.zly2006.zhihu.util.clipboardManager
 import com.github.zly2006.zhihu.util.luoTianYiUrlLauncher
 import com.github.zly2006.zhihu.viewmodel.filter.androidKeywordWeightExtractor
@@ -145,4 +153,86 @@ actual fun rememberShareActionExecutor(): ShareActionExecutor {
             }
         }
     }
+}
+
+/** 把物理按键转换为翻页命令，并处理翻页键的长按跳转。 */
+class PageTurnKeyHandler(
+    private val dispatcher: PageTurnDispatcher,
+    private val volumeKeyPageTurnEnabled: () -> Boolean,
+) {
+    private var longPressConsumed = false
+
+    /**
+     * @return 返回 null 表示当前按键不归翻页处理；true/false 表示已识别按键的消费结果。
+     */
+    fun dispatchKeyEvent(event: KeyEvent): Boolean? {
+        val command = when (event.keyCode) {
+            KeyEvent.KEYCODE_PAGE_DOWN -> PageTurnCommand.PageDown
+            KeyEvent.KEYCODE_PAGE_UP -> PageTurnCommand.PageUp
+            KeyEvent.KEYCODE_VOLUME_DOWN ->
+                if (volumeKeyPageTurnEnabled()) PageTurnCommand.PageDown else null
+            KeyEvent.KEYCODE_VOLUME_UP ->
+                if (volumeKeyPageTurnEnabled()) PageTurnCommand.PageUp else null
+            else -> null
+        } ?: return null
+        if (!dispatcher.hasActiveTarget) return null
+        return when (event.action) {
+            KeyEvent.ACTION_DOWN -> when {
+                event.isLongPress -> {
+                    longPressConsumed = true
+                    dispatcher.dispatch(
+                        if (command == PageTurnCommand.PageDown) {
+                            PageTurnCommand.JumpToBottom
+                        } else {
+                            PageTurnCommand.JumpToTop
+                        },
+                    )
+                }
+                event.repeatCount == 0 -> {
+                    longPressConsumed = false
+                    true
+                }
+                else -> true
+            }
+            KeyEvent.ACTION_UP -> {
+                val consumed = longPressConsumed || dispatcher.dispatch(command)
+                longPressConsumed = false
+                consumed
+            }
+            else -> null
+        }
+    }
+}
+
+@Composable
+internal actual fun PlatformDialogPageTurnKeyHandler(dispatcher: PageTurnDispatcher) {
+    val view = LocalView.current
+    val keyHandler = remember(dispatcher, view) {
+        PageTurnKeyHandler(dispatcher) {
+            androidSettingsStore(view.context).getBoolean(PREF_VOLUME_KEY_PAGE_TURN, false)
+        }
+    }
+    DisposableEffect(view, dispatcher) {
+        val window = view.findDialogWindow() ?: return@DisposableEffect onDispose {}
+        val originalCallback = window.callback ?: return@DisposableEffect onDispose {}
+        val callback = object : Window.Callback by originalCallback {
+            override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+                keyHandler.dispatchKeyEvent(event) ?: originalCallback.dispatchKeyEvent(event)
+        }
+        window.callback = callback
+        onDispose {
+            if (window.callback === callback) {
+                window.callback = originalCallback
+            }
+        }
+    }
+}
+
+private fun View.findDialogWindow(): Window? {
+    var parent: ViewParent? = parent
+    while (parent != null) {
+        if (parent is DialogWindowProvider) return parent.window
+        parent = parent.parent
+    }
+    return null
 }
