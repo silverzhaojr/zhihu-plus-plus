@@ -17,11 +17,17 @@
 
 package com.github.zly2006.zhihu.ui.components
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.Text
@@ -35,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -108,11 +115,18 @@ fun CommentScreenComponent(
     }
 
     @Composable
-    fun DragHandleTitle(text: String) {
-        Column {
-            Spacer(modifier = Modifier.height(16.dp))
+    fun DragHandleTitle(
+        text: String,
+        onBack: () -> Unit,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp),
+        ) {
             Text(
                 text,
+                modifier = Modifier.align(Alignment.Center),
                 style = Typography.bodyMedium.copy(
                     fontWeight = FontWeight.Bold,
                 ),
@@ -120,7 +134,14 @@ fun CommentScreenComponent(
                 fontSize = 18.sp,
                 lineHeight = 26.sp,
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            AppIconButton(
+                onClick = onBack,
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 4.dp),
+            ) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+            }
         }
     }
 
@@ -131,6 +152,12 @@ fun CommentScreenComponent(
         rootListResetToken += 1
         childListResetToken += 1
         onDismiss()
+    }
+
+    fun dismissChildComments() {
+        pendingChildComment = null
+        activeChildComment = null
+        childListResetToken += 1
     }
 
     fun updateCommentDraft(key: String, value: String) {
@@ -152,7 +179,7 @@ fun CommentScreenComponent(
                 shouldDismissOnBackPress = true,
                 shouldDismissOnClickOutside = true,
             ),
-            dragHandle = { DragHandleTitle("评论") },
+            dragHandle = { DragHandleTitle("评论", onBack = { dismissRootComments() }) },
             usePlatformWindow = rootUsesPlatformWindow,
         ) {
             CommentScreen(
@@ -182,18 +209,14 @@ fun CommentScreenComponent(
     if (commentsVisible && activeChildComment != null && childTarget != null && childDraftKey != null) {
         val childUsesPlatformWindow = childTarget.article !is Article
         MyModalBottomSheet(
-            onDismissRequest = {
-                pendingChildComment = null
-                activeChildComment = null
-                childListResetToken += 1
-            },
+            onDismissRequest = { dismissChildComments() },
             sheetState = childSheetState,
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             properties = ModalBottomSheetProperties(
                 shouldDismissOnBackPress = true,
                 shouldDismissOnClickOutside = true,
             ),
-            dragHandle = { DragHandleTitle("回复") },
+            dragHandle = { DragHandleTitle("回复", onBack = { dismissChildComments() }) },
             usePlatformWindow = childUsesPlatformWindow,
         ) {
             CommentScreen(
